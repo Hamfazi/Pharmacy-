@@ -180,6 +180,8 @@ header#top{padding:16px 18px 20px}header#top b{font-size:22px}main{padding-botto
 @media (min-width:801px){.qa{display:none}}
 table.st{min-width:0}
 table.st td,table.st th{white-space:normal;padding:6px 6px}
+@keyframes sr{from{transform:translateX(-28px);opacity:.2}to{transform:none;opacity:1}}
+@keyframes sl{from{transform:translateX(28px);opacity:.2}to{transform:none;opacity:1}}
 @media print{aside,#bnav,#sheet,header#top,form,.noprint,.tabs{display:none!important}body{background:#fff;color:#000}main{padding:0}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -267,12 +269,12 @@ function form(t){const c=TY[t],E=et&&(tx.find(x=>x.id===et)||{}).type===t?tx.fin
   const op=a=>a.map(([val,txt])=>`<option value="${esc(val)}" ${String(val)===String(v)?'selected':''}>${esc(txt)}</option>`).join('');
   if(kind==='sel')inp=`<select id="f_${k}"${(t==='coPay'||t==='sale')&&k==='method'?' onchange="cqT(this)"':''}>${op(o.map(x=>[x,x]))}</select>`;
   else if(kind==='pos')inp=`<select id="f_${k}"><option value="">—</option>${op(of('pos').map(p=>[p.id,p.name+(p.acct?' ← '+acctName(p.acct):'')]))}</select>`;
-  else if(kind==='cq')inp=k==='due'?`<input id="f_${k}" class="dt" readonly value="${V}" placeholder="انتخاب تاریخ">`:`<input id="f_${k}" value="${V}">`;
+  else if(kind==='cq')inp=k==='due'?`<input id="f_${k}" class="dt" inputmode="numeric" autocomplete="off" value="${V}" placeholder="۱۴۰۵/۰۹/۲۰">`:`<input id="f_${k}" value="${V}">`;
   else if(kind==='acctr'){const L=of('acct').filter(a=>(a.kind||'bank')!=='cash');inp=`<select id="f_${k}">${L.length?op(L.map(a=>[a.id,a.name])):'<option value="">— ابتدا حساب بانکی تعریف کنید —</option>'}</select>`}
   else if(kind==='acct')inp=`<select id="f_${k}"><option value="">—</option>${op(of('acct').map(a=>[a.id,a.name+(a.kind==='cash'?' (صندوق)':'')]))}</select>`;
   else if(kind){const L=list(kind);inp=`<select id="f_${k}">${L.length?op(L.map(x=>[x,x])):'<option value="">— ابتدا در «تعریف‌ها» اضافه کنید —</option>'}</select>`}
-  else if(k==='date')inp=`<input id="f_${k}" class="dt" readonly value="${V||today()}">`;
-  else if(k==='due')inp=`<input id="f_${k}" class="dt" readonly value="${V}" placeholder="انتخاب تاریخ">`;
+  else if(k==='date')inp=`<input id="f_${k}" class="dt" inputmode="numeric" autocomplete="off" value="${V||today()}">`;
+  else if(k==='due')inp=`<input id="f_${k}" class="dt" inputmode="numeric" autocomplete="off" value="${V}" placeholder="۱۴۰۵/۰۹/۲۰">`;
   else if(NUM.includes(k))inp=`<input id="f_${k}" class="num" value="${V}" inputmode="numeric" ${k==='amount'?'required':''}>`;
   else inp=`<input id="f_${k}" value="${V}">`;
   let ca='',hid=false;if(kind==='cq'){ca='cq';hid=!(E&&E.method==='چک')}else if(t==='sale'&&k==='pos'){ca='sc-card';hid=!(E&&E.method==='کارتخوان')}else if(t==='sale'&&k==='acct'){ca='sc-cash';hid=!!(E&&E.method==='کارتخوان')}
@@ -285,6 +287,7 @@ function add(e,t){e.preventDefault();
  if(chk&&!v('due').trim()){note('تاریخ سررسید را انتخاب کنید');return}
  if(t!=='stk'&&F.some(([k])=>k==='amount')&&!N(v('amount'))){note('مبلغ را وارد کنید');return}
  if(t==='loanPay'&&!v('party')){note('ابتدا یک وام ثبت کنید');return}
+ if(F.some(([k])=>(k==='date'||k==='due')&&(k==='date'||v(k).trim())&&!validDate(v(k)))){note('تاریخ معتبر نیست. مثل ۱۴۰۵/۰۹/۲۰ بنویسید یا از تقویم انتخاب کنید');return}
  const E=et?tx.find(x=>x.id===et):null,base=E&&E.type===t?E:null,o=base?{...base}:{id:Date.now()+Math.random(),type:t};
  F.forEach(([k])=>{const x=v(k);o[k]=NUM.includes(k)?N(x):(k==='date'||k==='due')?nd(x):x.trim()});
  if(t==='coPay'){if(chk){const ac=tx.find(x=>String(x.id)===String(o.acct));if(ac&&ac.kind==='cash'){note('چک را باید از یک حساب بانکی بکشید، نه صندوق');return}o.type='chq';o.status=o.status||'در جریان'}else{delete o.due;delete o.number;delete o.bank}}
@@ -298,11 +301,14 @@ function setSt(id,v){tx.find(x=>x.id===id).status=v;save();render()}
 // ---- تعریف‌ها (بیمه، شرکت، دسته هزینه)
 const MK={ins:'بیمه‌ها (بدهکاران)',co:'شرکت‌های دارویی (بستانکاران)',cat:'دسته هزینه‌ها'};
 function renameEnt(k,o,n){const T={ins:['claim','insPay','insDed','insOpen'],co:['buy','coPay','chq','coOpen']}[k];tx.forEach(x=>{if(k==='cat'){if(x.type==='exp'&&x.cat===o)x.cat=n}else if(T.includes(x.type)&&x.party===o)x.party=n})}
+const CCAT=['دارویی','بهداشتی'];
+const coCat=n=>(of('ent').find(e=>e.kind==='co'&&e.name===n)||{}).cat||'دارویی';
+function coBal(m){const es=Object.entries(m);if(!es.length)return'<p style="color:var(--mut)">—</p>';return`<div class="sc"><table class="st"><tr><th>شرکت</th><th>مانده</th></tr>`+CCAT.map(c=>{const L=es.filter(([n])=>coCat(n)===c);if(!L.length)return'';const sub=L.reduce((a,[,v])=>a+v,0);return`<tr><td colspan="2" style="font-weight:800;background:var(--bg)">${c} — جمع ${fa(sub)}</td></tr>`+[...L].sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<tr><td>${esc(n)}</td><td class="${v>0?'r':''}">${fa(v)}</td></tr>`).join('')}).join('')+'</table></div>'}
 function entBox(k){const L=of('ent').filter(e=>e.kind===k),E=em&&em.kind===k?tx.find(x=>x.id===em.id):null;
- return`<div class="box"><h3>${MK[k]}</h3><form onsubmit="saveEnt(event,'${k}')"><label>نام<input id="e_${k}" value="${esc(E&&E.name)}" required></label><button class="btn">${E?'ذخیره':'افزودن'}</button>${E?'<button type="button" class="btn o" onclick="em=null;render()">انصراف</button>':''}</form><div class="chips">${L.map(e=>`<span class="chip">${esc(e.name)} <button class="x" style="color:var(--pri)" onclick="em={kind:'${k}',id:${e.id}};render()">✎</button><button class="x" onclick="delEnt(${e.id})">✕</button></span>`).join('')||'<small style="color:var(--mut)">—</small>'}</div></div>`}
+ return`<div class="box"><h3>${MK[k]}</h3><form onsubmit="saveEnt(event,'${k}')"><label>نام<input id="e_${k}" value="${esc(E&&E.name)}" required></label>${k==='co'?`<label>دسته<select id="e_cat">${CCAT.map(c=>`<option ${((E&&E.cat)||'دارویی')===c?'selected':''}>${c}</option>`).join('')}</select></label>`:''}<button class="btn">${E?'ذخیره':'افزودن'}</button>${E?'<button type="button" class="btn o" onclick="em=null;render()">انصراف</button>':''}</form><div class="chips">${L.map(e=>`<span class="chip">${esc(e.name)}${k==='co'?` <small>(${e.cat||'دارویی'})</small>`:''} <button class="x" style="color:var(--pri)" onclick="em={kind:'${k}',id:${e.id}};render()">✎</button><button class="x" onclick="delEnt(${e.id})">✕</button></span>`).join('')||'<small style="color:var(--mut)">—</small>'}</div></div>`}
 function saveEnt(e,k){e.preventDefault();const n=$('#e_'+k).value.trim();if(!n)return;
  if(of('ent').some(x=>x.kind===k&&x.name===n&&!(em&&x.id===em.id))){note('این نام قبلاً ثبت شده');return}
- if(em&&em.kind===k){const o=tx.find(x=>x.id===em.id);renameEnt(k,o.name,n);o.name=n}else tx.push({id:Date.now()+Math.random(),type:'ent',kind:k,name:n,date:'0'});em=null;save();render()}
+ if(em&&em.kind===k){const o=tx.find(x=>x.id===em.id);renameEnt(k,o.name,n);o.name=n;if(k==='co')o.cat=$('#e_cat').value}else tx.push({id:Date.now()+Math.random(),type:'ent',kind:k,name:n,date:'0',...(k==='co'?{cat:$('#e_cat').value}:{})});em=null;save();render()}
 function delEnt(id){const o=tx.find(x=>x.id===id),u=tx.some(x=>x.type!=='ent'&&(x.party===o.name||x.cat===o.name));ask(u?'این مورد در تراکنش‌ها استفاده شده است. تراکنش‌ها می‌مانند؛ حذف شود؟':'حذف شود؟',()=>{tx=tx.filter(x=>x.id!==id);save();render()})}
 let dtab='ins';
 const DT={ins:['بیمه‌ها',()=>entBox('ins')],co:['شرکت‌ها',()=>entBox('co')],cat:['دسته هزینه',()=>entBox('cat')],bank:['حساب‌های بانکی',()=>acctBox('bank')],cash:['صندوق',()=>acctBox('cash')],pos:['کارتخوان‌ها',()=>posBox()],bk:['پشتیبان',()=>bkBox()]};
@@ -315,7 +321,7 @@ function table(types,rw){
 const bal=(m,neg)=>Object.keys(m).length?`<div class="sc"><table><tr><th>نام</th><th>مانده</th></tr>`+Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="${neg?cls(v):v>0?'g':''}">${fa(v)}</td></tr>`).join('')+'</table></div>':'<p style="color:var(--mut)">—</p>';
 function summary(k,s){
  if(k==='ins')return`<div class="box"><h3>مانده طلب از بیمه‌ها: ${fa(s.recT)}</h3>${bal(s.rec)}</div>`;
- if(k==='co')return`<div class="box"><h3>مانده بدهی به شرکت‌ها: ${fa(s.payT)}</h3>${bal(s.pay,1)}</div>`;
+ if(k==='co')return`<div class="box"><h3>مانده بدهی به شرکت‌ها: ${fa(s.payT)}</h3>${coBal(s.pay)}</div>`;
  if(k==='sales')return`<div class="cards"><div class="c"><small>فروش نقد</small><b>${fa(of('sale').filter(x=>x.method==='نقد').reduce((a,x)=>a+x.amount,0))}</b></div><div class="c"><small>فروش کارتخوان</small><b>${fa(of('sale').filter(x=>x.method==='کارتخوان').reduce((a,x)=>a+x.amount,0))}</b></div><div class="c"><div><small>واریز شده</small><b>${fa(sum('posSettle'))}</b><small>کارمزد ${fa(sum('posSettle','fee'))}</small></div></div><div class="c"><small>مانده نزد بانک (واریز نشده)</small><b>${fa(s.pos)}</b></div></div>`;
  if(k==='chq')return`<div class="cards"><div class="c"><small>چک‌های در جریان</small><b>${fa(s.pendT)}</b></div><div class="c"><small>تعداد</small><b>${fa(s.pend.length)}</b></div></div>`;
  if(k==='loan')return`<div class="box"><h3>مانده وام‌ها: ${fa(s.loanT)}</h3>${s.loans.length?`<div class="sc"><table><tr><th>وام</th><th>مبلغ</th><th>پرداخت‌شده (اصل)</th><th>مانده</th></tr>`+s.loans.map(l=>`<tr><td>${esc(l.name)}</td><td>${fa(l.total)}</td><td>${fa(l.paid)}</td><td class="r">${fa(l.total-l.paid)}</td></tr>`).join('')+'</table></div>':'<p style="color:var(--mut)">—</p>'}</div>`;
@@ -339,7 +345,7 @@ function rep(){
  const ex={};of('exp').forEach(x=>{if(!repM||x.date.startsWith(repM))ex[x.cat]=(ex[x.cat]||0)+x.amount});
  const done=of('chq').filter(c=>c.status!=='در جریان');
  return`<div class="row noprint" style="margin-bottom:10px"><button class="btn" onclick="print()">چاپ / PDF</button></div>`+mt+
- `<div class="box"><h3>طلب از بیمه‌ها (جمع ${fa(s.recT)})</h3>${bal(s.rec)}</div><div class="box"><h3>بدهی به شرکت‌ها (جمع ${fa(s.payT)})</h3>${bal(s.pay,1)}</div><div class="box"><h3>چک‌های پیش رو (جمع ${fa(s.pendT)})</h3>${chqRows(s.pend)}</div>`+
+ `<div class="box"><h3>طلب از بیمه‌ها (جمع ${fa(s.recT)})</h3>${bal(s.rec)}</div><div class="box"><h3>بدهی به شرکت‌ها (جمع ${fa(s.payT)})</h3>${coBal(s.pay)}</div><div class="box"><h3>چک‌های پیش رو (جمع ${fa(s.pendT)})</h3>${chqRows(s.pend)}</div>`+
  (done.length?`<div class="box"><h3>چک‌های پاس‌شده / برگشتی</h3>${table([],done)}</div>`:'')+
  `<div class="box"><h3>هزینه‌ها به تفکیک دسته <select class="noprint" onchange="repM=this.value;render()"><option value="">همه زمان‌ها</option>${ks.map(k=>`<option value="${k}" ${k===repM?'selected':''}>${mname(k)}</option>`).join('')}</select></h3>${bal(ex)}</div>`+
  `<div class="box"><h3>وام‌ها (مانده ${fa(s.loanT)})</h3>${s.loans.map(l=>`<div>${esc(l.name)}: مانده <b>${fa(l.total-l.paid)}</b> از ${fa(l.total)}</div>`).join('')||'—'}</div><div class="box"><h3>کارتخوان</h3>مانده واریزنشده: <b>${fa(s.pos)}</b> · کارمزد پرداختی: ${fa(sum('posSettle','fee'))}${accRows()}</div>`}
@@ -386,7 +392,7 @@ function PL(P){
  const snap=c=>{const a=of('stk').filter(c).sort((x,y)=>x.date<y.date?1:-1);return a.length?a[0].amount:0};
  const open=P?snap(x=>x.date<start):0,close=snap(x=>x.date<=end);
  const cashS=sm(of('sale').filter(x=>x.method==='نقد')),cardS=sm(of('sale').filter(x=>x.method==='کارتخوان')),claim=sm(of('claim')),ded=sm(of('insDed'));
- const rev=cashS+cardS+claim-ded,buy=sm(of('buy')),cogs=open+buy-close,gp=rev-cogs;
+ const rev=cashS+cardS+claim-ded,buy=sm(of('buy')),buyD=sm(of('buy').filter(x=>coCat(x.party)==='دارویی')),cogs=open+buy-close,gp=rev-cogs;
  const cats={};of('exp').filter(inP).forEach(x=>cats[x.cat]=(cats[x.cat]||0)+x.amount);
  const exp=Object.values(cats).reduce((a,b)=>a+b,0),dep=Object.entries(cats).filter(([k])=>k.includes('استهلاک')).reduce((a,[,v])=>a+v,0);
  const fee=sm(of('posSettle'),x=>x.fee||0),opex=exp+fee,ebit=gp-opex,ebitda=ebit+dep,int=sm(of('loanPay'),x=>x.interest||0),ebt=ebit-int,tax=ebt>0?ebt*plT/100:0,net=ebt-tax;
@@ -395,7 +401,7 @@ function PL(P){
  const ar=asOf(['claim','insPay','insDed','insOpen'],[1,-1,-1,1]),ap=asOf(['buy','coPay','chq','coOpen'],[1,-1,-1,1]);
  const chqPaid=of('chq').filter(c=>c.status==='پاس شده'&&(!P||c.due.startsWith(P))).reduce((a,c)=>a+c.amount,0);
  const cin=cashS+sm(of('posSettle'))+sm(of('insPay'))+sm(of('loan')),cout=sm(of('coPay'))+chqPaid+exp+sm(of('loanPay'));
- return{cashS,cardS,claim,ded,rev,open,buy,close,cogs,gp,cats,fee,opex,ebit,ebitda,dep,int,ebt,tax,net,days,ar,ap,cin,cout,chqPaid,
+ return{cashS,cardS,claim,ded,rev,open,buy,buyD,close,cogs,gp,cats,fee,opex,ebit,ebitda,dep,int,ebt,tax,net,days,ar,ap,cin,cout,chqPaid,
   dso:claim-ded>0?ar/(claim-ded)*days:NaN,dpo:buy>0?ap/buy*days:NaN,turn:open+close>0?cogs/((open+close)/2):NaN,cov:int>0?ebit/int:NaN,be:gp>0&&rev>0?(opex+int)/(gp/rev):NaN}}
 function plv(){
  const ms=[...new Set([...Object.keys(months()),today().slice(0,7)])].sort().reverse(),ys=[...new Set(ms.map(m=>m.slice(0,4)))],pd=y=>y.replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -407,7 +413,7 @@ function plv(){
 <div class="cards">${card('خالص درآمد',r.rev,'')}${card('سود ناخالص',r.gp,'g')}${card('سود عملیاتی (EBIT)',r.ebit,'g')}${card('سود خالص',r.net,'g')}</div>
 <div class="box"><h3>صورت سود و زیان</h3><div class="sc"><table class="st"><tr><th>شرح</th><th>مبلغ</th><th>٪ از درآمد</th></tr>
 ${R('فروش نقدی',r.cashS,0,1)}${R('فروش کارتخوان',r.cardS,0,1)}${R('مطالبه از بیمه‌ها',r.claim,0,1)}${R('کسر: کسورات بیمه',-r.ded,0,1)}${R('خالص درآمد',r.rev,1)}
-${R('موجودی ابتدای دوره',r.open,0,1)}${R('خرید طی دوره',r.buy,0,1)}${R('کسر: موجودی پایان دوره',-r.close,0,1)}${R('بهای تمام‌شده کالای فروش‌رفته',-r.cogs,1)}
+${R('موجودی ابتدای دوره',r.open,0,1)}${R('خرید طی دوره',r.buy,0,1)}${R('دارویی',r.buyD,0,2)}${R('بهداشتی',r.buy-r.buyD,0,2)}${R('کسر: موجودی پایان دوره',-r.close,0,1)}${R('بهای تمام‌شده کالای فروش‌رفته',-r.cogs,1)}
 ${R('سود ناخالص',r.gp,1)}
 ${Object.entries(r.cats).map(([k,v])=>R(esc(k),-v,0,1)).join('')}${R('کارمزد کارتخوان',-r.fee,0,1)}${R('جمع هزینه‌های عملیاتی',-r.opex,1)}
 ${R('سود عملیاتی (EBIT)',r.ebit,1)}${R('هزینه مالی (سود وام)',-r.int,0,1)}${R('سود قبل از مالیات',r.ebt,1)}${R('مالیات ('+fx(plT)+'٪)',-r.tax,0,1)}${R('سود (زیان) خالص',r.net,1)}
@@ -434,16 +440,19 @@ function askText(msg,v,fn){const o=dlg(`<p>${esc(msg)}</p><input id="d_i" value=
 function clearAll(){ask('همه داده‌ها پاک شود؟ این کار قابل بازگشت نیست.',()=>{tx=[];try{localStorage.removeItem('pharm_seed');localStorage.removeItem('pharm_cash')}catch(e){}migrate();save();render()})}
 const toFa=s=>String(s).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 const jp=d=>{const p=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric'}).formatToParts(d),g=t=>+p.find(x=>x.type===t).value;return[g('year'),g('month'),g('day')]};
-function firstOf(y,m){let d=new Date();d.setHours(12,0,0,0);const[cy,cm,cd]=jp(d);d=new Date(d.getTime()+((y-cy)*365.2422+(m-cm)*30.44-cd+1)*864e5);for(let k=0;k<60;k++){const[a,b,c]=jp(d),df=(a-y)*12+(b-m);if(!df&&c===1)return d;d=new Date(d.getTime()+(df?df*30:1-c)*864e5)}return d}
+function firstOf(y,m){let d=new Date();d.setHours(12,0,0,0);const[cy,cm,cd]=jp(d);d=new Date(d.getTime()+((y-cy)*365.2422+(m-cm)*30.44-cd+1)*864e5);for(let k=0;k<60;k++){const[a,b,c]=jp(d),df=(a-y)*12+(b-m);if(!df&&c===1)return d;d=new Date(d.getTime()+(df?-df*30:1-c)*864e5)}return d}
+const mlen=(y,m)=>{let n=0,e=firstOf(y,m);while(jp(e)[1]===m&&n<32){n++;e=new Date(e.getTime()+864e5)}return n};
+const validDate=v=>{const m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(D(v));if(!m)return false;const y=+m[1],mo=+m[2],d=+m[3];return y>=1300&&y<=1500&&mo>=1&&mo<=12&&d>=1&&d<=mlen(y,mo)};
+function syncCal(o){const p=D(o).split('/').map(Number);if(cal){cal.y=p[0];cal.m=p[1];cal.sel=p;drawCal()}}
 let cal=null,dma=null;
 function closeAll(){dma=null;['#cal','#dm'].forEach(q=>{const e=$(q);if(e)e.remove()});cal=null}
-function place(el,a){const r=a.getBoundingClientRect();el.style.visibility='hidden';const W=el.offsetWidth,H=el.offsetHeight;let top=r.bottom+6;if(top+H>innerHeight-8)top=Math.max(8,r.top-H-6);const left=Math.min(Math.max(8,r.right-W),innerWidth-W-8);Object.assign(el.style,{top:top+'px',left:left+'px',visibility:'visible'})}
-function openCal(inp){if(cal&&cal.inp===inp)return;closeAll();const v=D(inp.value).split('/').map(Number),t=jp(new Date());cal={inp,y:v[0]>1300?v[0]:t[0],m:v[1]>=1&&v[1]<=12?v[1]:t[1],sel:v.length===3?v:null};const el=document.createElement('div');el.id='cal';el.addEventListener('click',e=>e.stopPropagation());document.body.appendChild(el);drawCal();place(el,inp)}
+function place(el,a){const r=a.getBoundingClientRect();el.style.visibility='hidden';const W=el.offsetWidth,H=el.offsetHeight;let top=r.bottom+6;if(top+H>innerHeight-8)top=Math.max(8,r.top-H-6);const vh=(window.visualViewport&&visualViewport.height)||innerHeight;if(top+H>vh-8)top=Math.max(8,r.top-H-6);const left=Math.min(Math.max(8,r.right-W),innerWidth-W-8);Object.assign(el.style,{top:top+'px',left:left+'px',visibility:'visible'})}
+function openCal(inp){if(cal&&cal.inp===inp)return;closeAll();const v=D(inp.value).split('/').map(Number),t=jp(new Date());cal={inp,y:v[0]>1300?v[0]:t[0],m:v[1]>=1&&v[1]<=12?v[1]:t[1],sel:v.length===3?v:null};const el=document.createElement('div');el.id='cal';el.addEventListener('click',e=>e.stopPropagation());let sx=null;el.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});el.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>45)calGo(dx>0?1:-1)},{passive:true});document.body.appendChild(el);drawCal();place(el,inp)}
 function drawCal(){const el=$('#cal'),f=firstOf(cal.y,cal.m),off=(f.getDay()+1)%7,t=jp(new Date());let n=0,e=new Date(f);while(jp(e)[1]===cal.m&&n<32){n++;e=new Date(e.getTime()+864e5)}
  const c=[];for(let i=0;i<off;i++)c.push('<i></i>');
  for(let d=1;d<=n;d++){const k=[(off+d-1)%7===6?'fr':'',cal.sel&&cal.sel[0]===cal.y&&cal.sel[1]===cal.m&&cal.sel[2]===d?'on':'',t[0]===cal.y&&t[1]===cal.m&&t[2]===d?'td':''].join(' ');c.push(`<span class="${k}" onclick="pickCal(${d})">${toFa(d)}</span>`)}
- el.innerHTML=`<div class="h"><button type="button" title="سال قبل" onclick="calGo(-12)">»</button><button type="button" title="ماه قبل" onclick="calGo(-1)">›</button><span>${MN[cal.m]} ${toFa(cal.y)}</span><button type="button" title="ماه بعد" onclick="calGo(1)">‹</button><button type="button" title="سال بعد" onclick="calGo(12)">«</button></div><div class="cg">${[...'شیدسچپج'].map(x=>`<b>${x}</b>`).join('')}${c.join('')}</div><div style="text-align:center;margin-top:6px"><button type="button" class="btn o" style="padding:3px 14px;font-size:13px" onclick="pickCal(0)">امروز</button></div>`}
-function calGo(dm){const k=cal.y*12+cal.m-1+dm;cal.y=Math.floor(k/12);cal.m=k%12+1;drawCal()}
+ el.innerHTML=`<div class="h"><button type="button" title="سال قبل" onclick="calGo(-12)">»</button><button type="button" title="ماه قبل" onclick="calGo(-1)">›</button><span>${MN[cal.m]} ${toFa(cal.y)}</span><button type="button" title="ماه بعد" onclick="calGo(1)">‹</button><button type="button" title="سال بعد" onclick="calGo(12)">«</button></div><div class="cg">${[...'شیدسچپج'].map(x=>`<b>${x}</b>`).join('')}${c.join('')}</div><div style="text-align:center;margin-top:6px"><button type="button" class="btn o" style="padding:3px 14px;font-size:13px" onclick="pickCal(0)">امروز</button></div><div style="text-align:center;font-size:11px;color:var(--mut);margin-top:4px">برای تغییر ماه به چپ و راست بکشید</div>`}
+function calGo(dm){const k=cal.y*12+cal.m-1+dm;cal.y=Math.floor(k/12);cal.m=k%12+1;drawCal();const g=$('#cal .cg');if(g)g.style.animation=(dm>0?'sr':'sl')+' .28s ease'}
 function pickCal(d){let y=cal.y,m=cal.m;if(!d){[y,m,d]=jp(new Date())}cal.inp.value=toFa(y+'/'+String(m).padStart(2,'0')+'/'+String(d).padStart(2,'0'));closeAll()}
 function openDD(sl,b,t){closeAll();const el=document.createElement('div');el.id='dm';[...sl.options].forEach(o=>{const d=document.createElement('div');d.textContent=o.textContent;if(o.value===sl.value)d.className='on';d.onclick=()=>{sl.value=o.value;t();closeAll();sl.dispatchEvent(new Event('change',{bubbles:true}))};el.appendChild(d)});el.style.minWidth=b.offsetWidth+'px';el.addEventListener('click',e=>e.stopPropagation());document.body.appendChild(el);dma=b;place(el,b)}
 function enh(){const root=$('#app'),w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())if(/\d/.test(n.nodeValue))n.nodeValue=toFa(n.nodeValue);
@@ -454,13 +463,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
 const rp=()=>{if(cal&&$('#cal'))place($('#cal'),cal.inp);if(dma&&$('#dm')&&dma.isConnected)place($('#dm'),dma)};
 window.addEventListener('scroll',e=>{if(!(e.target.closest&&e.target.closest('#dm,#cal')))rp()},true);window.addEventListener('resize',rp);
 const g3=v=>{const d=D(v).replace(/\D/g,'');return d?toFa(d.replace(/\B(?=(\d{3})+(?!\d))/g,'٬')):''};
-document.addEventListener('input',e=>{const i=e.target;if(i.tagName==='INPUT'&&i.classList.contains('num')){const p=i.selectionStart,n=D(i.value.slice(0,p)).replace(/\D/g,'').length;i.value=g3(i.value);let c=0,k=0;for(;k<i.value.length&&c<n;k++)if(/[۰-۹]/.test(i.value[k]))c++;try{i.setSelectionRange(k,k)}catch(_){}return}if(i.tagName==='INPUT'&&i.type!=='file'&&/\d/.test(i.value)){const p=i.selectionStart;i.value=toFa(i.value);try{i.setSelectionRange(p,p)}catch(_){}}});
+document.addEventListener('input',e=>{const i=e.target;if(i.tagName==='INPUT'&&i.classList.contains('dt')){const d=D(i.value).replace(/\D/g,'').slice(0,8);let o=d.slice(0,4);if(d.length>4)o+='/'+d.slice(4,6);if(d.length>6)o+='/'+d.slice(6,8);i.value=toFa(o);try{i.setSelectionRange(o.length,o.length)}catch(_){}if(cal&&cal.inp===i&&d.length===8&&validDate(o))syncCal(o);return}if(i.tagName==='INPUT'&&i.classList.contains('num')){const p=i.selectionStart,n=D(i.value.slice(0,p)).replace(/\D/g,'').length;i.value=g3(i.value);let c=0,k=0;for(;k<i.value.length&&c<n;k++)if(/[۰-۹]/.test(i.value[k]))c++;try{i.setSelectionRange(k,k)}catch(_){}return}if(i.tagName==='INPUT'&&i.type!=='file'&&/\d/.test(i.value)){const p=i.selectionStart;i.value=toFa(i.value);try{i.setSelectionRange(p,p)}catch(_){}}});
 // ---- دفتر تراکنش‌ها و گردش حساب
 let jf={type:'',q:'',from:'',to:''},lg='';
-function jApply(){jf={type:$('#j_t').value,q:$('#j_q').value.trim(),from:nd($('#j_f').value),to:nd($('#j_to').value)};render()}
+function jApply(){if([$('#j_f').value,$('#j_to').value].some(x=>x.trim()&&!validDate(x))){note('تاریخ معتبر نیست. مثل ۱۴۰۵/۰۹/۲۰ بنویسید یا از تقویم انتخاب کنید');return}
+ jf={type:$('#j_t').value,q:$('#j_q').value.trim(),from:nd($('#j_f').value),to:nd($('#j_to').value)};render()}
 function jrv(){const E=et&&tx.find(x=>x.id===et),f=jf,hay=x=>toFa([TY[x.type].l,x.party,x.desc,x.cat,x.number,x.bank,x.method,acctName(x.acct),posName(x.pos)].filter(Boolean).join(' '));
  const all=tx.filter(x=>TY[x.type]&&(!f.type||x.type===f.type)&&(!f.from||x.date>=f.from)&&(!f.to||x.date<=f.to)&&(!f.q||hay(x).includes(toFa(f.q)))).sort((a,b)=>a.date<b.date?1:-1),rows=all.slice(0,500);
- return(E&&TY[E.type]?`<div class="box"><h3>ویرایش ${TY[E.type].l}</h3>${form(E.type)}</div>`:'')+`<div class="box"><div class="row"><label>نوع<select id="j_t"><option value="">همه</option>${Object.entries(TY).map(([k,v])=>`<option value="${k}" ${k===f.type?'selected':''}>${v.l}</option>`).join('')}</select></label><label>از تاریخ<input id="j_f" class="dt" readonly value="${f.from}" placeholder="—"></label><label>تا تاریخ<input id="j_to" class="dt" readonly value="${f.to}" placeholder="—"></label><label>جستجو<input id="j_q" value="${esc(f.q)}" placeholder="نام، توضیح، شماره چک…"></label><button class="btn" onclick="jApply()">اعمال</button><button class="btn o" onclick="jf={type:'',q:'',from:'',to:''};render()">پاک کردن</button></div></div><div class="box"><h3>تراکنش‌ها (${all.length}${all.length>500?' — ۵۰۰ مورد آخر نمایش داده می‌شود':''})</h3>${table([],rows)}</div>`}
+ return(E&&TY[E.type]?`<div class="box"><h3>ویرایش ${TY[E.type].l}</h3>${form(E.type)}</div>`:'')+`<div class="box"><div class="row"><label>نوع<select id="j_t"><option value="">همه</option>${Object.entries(TY).map(([k,v])=>`<option value="${k}" ${k===f.type?'selected':''}>${v.l}</option>`).join('')}</select></label><label>از تاریخ<input id="j_f" class="dt" inputmode="numeric" autocomplete="off" value="${f.from}" placeholder="—"></label><label>تا تاریخ<input id="j_to" class="dt" inputmode="numeric" autocomplete="off" value="${f.to}" placeholder="—"></label><label>جستجو<input id="j_q" value="${esc(f.q)}" placeholder="نام، توضیح، شماره چک…"></label><button class="btn" onclick="jApply()">اعمال</button><button class="btn o" onclick="jf={type:'',q:'',from:'',to:''};render()">پاک کردن</button></div></div><div class="box"><h3>تراکنش‌ها (${all.length}${all.length>500?' — ۵۰۰ مورد آخر نمایش داده می‌شود':''})</h3>${table([],rows)}</div>`}
 function lgv(){const A=of('acct');if(!A.length)return'<div class="box">ابتدا در «تعریف‌ها» یک حساب بانکی بسازید.</div>';
  if(!A.some(a=>String(a.id)===String(lg)))lg=A[0].id;
  const a=A.find(x=>String(x.id)===String(lg)),mine=(t,f=()=>true)=>of(t).filter(x=>String(x.acct||'')===String(a.id)&&f(x)),E=[],P=(d,l,w,dep,wd,n)=>E.push({d,l,w,dep,wd,n});
@@ -483,7 +493,7 @@ function render(){nav();$('#app').innerHTML=cur==='dash'?dash():cur==='rep'?rep(
 function migrate(){const add=(k,n)=>{if(n&&!tx.some(x=>x.type==='ent'&&x.kind===k&&x.name===n))tx.push({id:Date.now()+Math.random(),type:'ent',kind:k,name:n,date:'0'})};let sd=false;try{sd=localStorage.getItem('pharm_seed')}catch(e){}
  if(!sd){INS.forEach(n=>add('ins',n));CO.forEach(n=>add('co',n));CATS.forEach(n=>add('cat',n));try{localStorage.setItem('pharm_seed','1')}catch(e){}}
  let cs=false;try{cs=localStorage.getItem('pharm_cash')}catch(e){}if(!cs){if(!of('acct').some(a=>a.kind==='cash'))tx.push({id:Date.now()+1,type:'acct',kind:'cash',name:'دخل داروخانه',open:0,date:today()});try{localStorage.setItem('pharm_cash','1')}catch(e){}}
- tx.forEach(x=>{if(['claim','insPay','insDed','insOpen'].includes(x.type))add('ins',x.party);if(['buy','coPay','chq','coOpen'].includes(x.type))add('co',x.party);if(x.type==='exp')add('cat',x.cat)});save()}
+ tx.forEach(x=>{if(['claim','insPay','insDed','insOpen'].includes(x.type))add('ins',x.party);if(['buy','coPay','chq','coOpen'].includes(x.type))add('co',x.party);if(x.type==='exp')add('cat',x.cat)});of('ent').forEach(e=>{if(e.kind==='co'&&!e.cat)e.cat='دارویی'});save()}
 migrate();
 render();
 </script>
